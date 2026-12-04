@@ -1,0 +1,1245 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+using namespace std;
+
+enum CropType { FOOD, CASH };
+enum Season { RABI, KHARIF };
+
+const int CROP_COUNT = 5;
+const int DAYS = 7;
+
+string cropNames[CROP_COUNT] =
+{
+    "Wheat", "Rice", "Maize", "Cotton", "Sugarcane"
+};
+
+
+double seasonPrices[CROP_COUNT][2][DAYS] =
+{
+    { {2400, 2450, 2500, 2550, 2600, 2580, 2650},
+      {2200, 2220, 2250, 2280, 2300, 2320, 2350} },
+
+    { {2100, 2120, 2150, 2170, 2200, 2180, 2210},
+      {2300, 2320, 2350, 2380, 2400, 2420, 2450} },
+
+    { {2000, 2020, 2050, 2070, 2100, 2120, 2150},
+      {2200, 2230, 2250, 2280, 2300, 2320, 2350} },
+
+    { {6800, 6850, 6900, 6950, 7000, 7050, 7100},
+      {7000, 7050, 7100, 7150, 7200, 7250, 7300} },
+
+    { {330, 332, 335, 338, 340, 342, 345},
+      {320, 322, 325, 328, 330, 332, 335} }
+};
+
+int findCropIndex(string crop)
+{
+    for (int i = 0; i < CROP_COUNT; i++)
+    {
+        if (crop == cropNames[i])
+            return i;
+    }
+    return -1;
+}
+
+class Crop
+{
+protected:
+    string name;
+    Season season;
+    double msp;
+
+public:
+    static int count;
+
+    Crop(string n, Season s, double m) : name(n), season(s), msp(m)
+    {
+        count++;
+    }
+
+    virtual ~Crop() {}
+
+    virtual double riskScore()
+    {
+        return 10.0;
+    }
+
+    void show()
+    {
+        cout << name << " | MSP: " << msp
+             << " | Risk: " << riskScore() << endl;
+    }
+
+    string getName()
+    {
+        return name;
+    }
+
+    void setName(string newName)
+    {
+        name = newName;
+    }
+};
+
+int Crop::count = 0;
+
+class FoodCrop : public Crop
+{
+    double moisture;
+
+public:
+    FoodCrop(string n, Season s, double m, double moist)
+        : Crop(n, s, m), moisture(moist) {}
+
+    double riskScore()
+    {
+        return moisture * 3.0;
+    }
+};
+
+class CashCrop : public Crop
+{
+    double procCost;
+
+public:
+    CashCrop(string n, Season s, double m, double cost)
+        : Crop(n, s, m), procCost(cost) {}
+
+    double riskScore()
+    {
+        return (procCost / msp) * 100.0;
+    }
+};
+
+class Symptom
+{
+private:
+    string description;
+    int severityWeight;
+
+public:
+    Symptom() : description(""), severityWeight(1) {}
+
+    Symptom(const string& desc)
+    {
+        description = desc;
+        severityWeight = 2;
+    }
+
+    Symptom(const string& desc, int weight)
+    {
+        description = desc;
+        severityWeight = weight;
+    }
+
+    Symptom(const Symptom& other)
+    {
+        description = other.description;
+        severityWeight = other.severityWeight;
+    }
+
+    operator string() const
+    {
+        return description;
+    }
+
+    string getDescription()
+    {
+        return description;
+    }
+
+    int getSeverityWeight()
+    {
+        return severityWeight;
+    }
+
+    friend void displaySymptom(const Symptom& s);
+};
+
+void displaySymptom(const Symptom& s)
+{
+    cout << "Description: " << s.description << endl;
+    cout << "Severity: " << s.severityWeight << endl;
+}
+
+class Treatment
+{
+private:
+    string chemical;
+    double dosagePerAcre;
+
+public:
+    Treatment()
+    {
+        chemical = "Not specified";
+        dosagePerAcre = 0.0;
+    }
+
+    Treatment(string c, double d)
+    {
+        chemical = c;
+        dosagePerAcre = d;
+    }
+
+    Treatment(const Treatment& other)
+    {
+        chemical = other.chemical;
+        dosagePerAcre = other.dosagePerAcre;
+    }
+
+    friend void displayTreatment(const Treatment& t);
+};
+
+void displayTreatment(const Treatment& t)
+{
+    cout << "Suggested sample treatment: " << t.chemical << endl;
+    cout << "Illustrative dosage value per acre: " << t.dosagePerAcre << endl;
+    cout << "Safety note: This is sample project data, not a pesticide prescription." << endl;
+    cout << "Confirm the correct product and dose with an agriculture expert and the product label." << endl;
+}
+
+class Disease
+{
+protected:
+    string diseaseName;
+    string cropName;
+    Symptom* symptoms;
+    int symptomCount;
+    Treatment treatment;
+
+public:
+    Disease(string name, string crop, int count, Treatment t)
+    {
+        diseaseName = name;
+        cropName = crop;
+        symptomCount = count;
+        treatment = t;
+        symptoms = new Symptom[symptomCount];
+    }
+
+    void setSymptom(int index, Symptom s)
+    {
+        if (index >= 0 && index < symptomCount)
+            symptoms[index] = s;
+    }
+
+    string getDiseaseName()
+    {
+        return diseaseName;
+    }
+
+    string getCropName()
+    {
+        return cropName;
+    }
+
+    void setCropName(string newName)
+    {
+        cropName = newName;
+    }
+
+    int getSymptomCount()
+    {
+        return symptomCount;
+    }
+
+    Symptom getSymptom(int index)
+    {
+        return symptoms[index];
+    }
+
+    virtual void treat() = 0;
+
+    virtual ~Disease()
+    {
+        delete[] symptoms;
+    }
+
+    friend void displayDisease(const Disease& d);
+};
+
+class FungalDisease : public Disease
+{
+public:
+    FungalDisease(string name, string crop, int count, Treatment t)
+        : Disease(name, crop, count, t) {}
+
+    void treat()
+    {
+        cout << "\nTreatment information:\n";
+        displayTreatment(treatment);
+    }
+};
+
+class PestDisease : public Disease
+{
+public:
+    PestDisease(string name, string crop, int count, Treatment t)
+        : Disease(name, crop, count, t) {}
+
+    void treat()
+    {
+        cout << "\nTreatment information:\n";
+        displayTreatment(treatment);
+    }
+};
+
+bool checkSymptom(Disease& d, string observed, int index)
+{
+    if (index == d.getSymptomCount())
+        return false;
+
+    if (observed == d.getSymptom(index).getDescription())
+        return true;
+
+    return checkSymptom(d, observed, index + 1);
+}
+
+int countMatches(Disease& d, string observed[], int count, int index)
+{
+    if (index == count)
+        return 0;
+
+    int match = 0;
+
+    if (checkSymptom(d, observed[index], 0))
+        match = 1;
+
+    return match + countMatches(d, observed, count, index + 1);
+}
+
+void displayDisease(const Disease& d)
+{
+    cout << "Likely disease: " << d.diseaseName << endl;
+    cout << "Crop: " << d.cropName << endl;
+}
+
+class Advisor
+{
+public:
+    virtual void advise() = 0;
+    virtual ~Advisor() {}
+};
+
+class CropAdvisor : public Advisor
+{
+private:
+    Disease* diseases[10];
+    int diseaseCount;
+
+public:
+    CropAdvisor()
+    {
+        diseaseCount = 0;
+    }
+
+    void addDisease(Disease* d)
+    {
+        if (diseaseCount < 10)
+        {
+            diseases[diseaseCount] = d;
+            diseaseCount++;
+        }
+    }
+
+    void renameCrop(string oldName, string newName)
+    {
+        for (int i = 0; i < diseaseCount; i++)
+        {
+            if (diseases[i]->getCropName() == oldName)
+                diseases[i]->setCropName(newName);
+        }
+    }
+
+    void advise()
+    {
+        string crop;
+        string observed[10];
+        string availableSymptoms[20];
+        int availableCount = 0;
+        int observedCount;
+
+        cout << "\nEnter crop name (Wheat/Rice/Maize/Cotton/Sugarcane): ";
+        cin.ignore(1000, '\n');
+        getline(cin, crop);
+
+        for (int i = 0; i < diseaseCount; i++)
+        {
+            if (crop == diseases[i]->getCropName())
+            {
+                for (int j = 0; j < diseases[i]->getSymptomCount(); j++)
+                {
+                    string symptom =
+                        diseases[i]->getSymptom(j).getDescription();
+
+                    bool alreadyExists = false;
+
+                    for (int k = 0; k < availableCount; k++)
+                    {
+                        if (availableSymptoms[k] == symptom)
+                            alreadyExists = true;
+                    }
+
+                    if (alreadyExists == false && availableCount < 20)
+                    {
+                        availableSymptoms[availableCount] = symptom;
+                        availableCount++;
+                    }
+                }
+            }
+        }
+
+        if (availableCount == 0)
+        {
+            cout << "\nCrop not found or symptom information is unavailable."
+                 << endl;
+            cout << "Please use the crop name with the spelling shown above."
+                 << endl;
+            return;
+        }
+
+        cout << "\n--- POSSIBLE SYMPTOMS ---\n";
+
+        for (int i = 0; i < availableCount; i++)
+            cout << i + 1 << ". " << availableSymptoms[i] << endl;
+
+        cout << "\nHow many symptoms do you observe? ";
+        cin >> observedCount;
+
+        if (observedCount < 1 || observedCount > availableCount
+            || observedCount > 10)
+        {
+            cout << "Invalid number of symptoms!" << endl;
+            return;
+        }
+
+        for (int i = 0; i < observedCount; i++)
+        {
+            int selected;
+
+            cout << "Enter the number of observed symptom "
+                 << i + 1 << ": ";
+            cin >> selected;
+
+            if (selected < 1 || selected > availableCount)
+            {
+                cout << "Invalid symptom number!" << endl;
+                return;
+            }
+
+            observed[i] = availableSymptoms[selected - 1];
+        }
+
+        int bestScore = 0;
+        int bestIndex = -1;
+
+        for (int i = 0; i < diseaseCount; i++)
+        {
+            if (crop == diseases[i]->getCropName())
+            {
+                int score = countMatches(
+                    *diseases[i], observed, observedCount, 0
+                );
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIndex = i;
+                }
+            }
+        }
+
+        if (bestIndex == -1)
+        {
+            cout << "\nNo matching disease found for the selected symptoms."
+                 << endl;
+        }
+        else
+        {
+            cout << "\n--- CROP HEALTH REPORT ---\n";
+            displayDisease(*diseases[bestIndex]);
+            diseases[bestIndex]->treat();
+
+            ofstream advisoryFile(
+                "D:\\PROJECTS\\disease_advisory.txt", ios::app
+            );
+
+            if (advisoryFile.is_open())
+            {
+                advisoryFile << "Crop: " << crop << endl;
+                advisoryFile << "Disease: "
+                             << diseases[bestIndex]->getDiseaseName() << endl;
+                advisoryFile << "--------------------------" << endl;
+                advisoryFile.close();
+
+                cout << "\nAdvisory result saved successfully!" << endl;
+            }
+            else
+            {
+                cout << "\nUnable to save advisory result!" << endl;
+            }
+        }
+    }
+};
+
+class PriceRecord
+{
+private:
+    string cropName;
+    int week;
+    double price;
+    Season season;
+
+public:
+    PriceRecord()
+    {
+        cropName = "";
+        week = 0;
+        price = 0.0;
+        season = RABI;
+    }
+
+    PriceRecord(string c, int w, double p, Season s = RABI)
+    {
+        cropName = c;
+        week = w;
+        price = p;
+        season = s;
+    }
+
+    static double PriceRecord::* getPricePointer()
+    {
+        return &PriceRecord::price;
+    }
+
+    double accessPrice(double PriceRecord::*ptr)
+    {
+        return this->*ptr;
+    }
+
+    PriceRecord operator+(const PriceRecord& other)
+    {
+        if (cropName != other.cropName || season != other.season)
+        {
+            cout << "Cannot combine records from different crops or seasons!"
+                 << endl;
+            return PriceRecord();
+        }
+
+        return PriceRecord(
+            cropName,
+            week + other.week,
+            price + other.price,
+            season
+        );
+    }
+
+    string getCropName()
+    {
+        return cropName;
+    }
+
+    void setCropName(string newName)
+    {
+        cropName = newName;
+    }
+
+    double getPrice()
+    {
+        return price;
+    }
+
+    int getWeek()
+    {
+        return week;
+    }
+
+    void display()
+    {
+        cout << "Crop: " << cropName << endl;
+        cout << "Week: " << week << endl;
+        cout << "Price per quintal: Rs. " << price << endl;
+    }
+};
+
+class PriceTracker
+{
+private:
+    PriceRecord records[50];
+    int count;
+
+public:
+    PriceTracker()
+    {
+        count = 0;
+    }
+
+    void addPrice(PriceRecord p)
+    {
+        if (count < 50)
+        {
+            records[count] = p;
+            count++;
+        }
+    }
+
+    void renameCrop(string oldName, string newName)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (records[i].getCropName() == oldName)
+                records[i].setCropName(newName);
+        }
+    }
+
+    void displayCropPrices(string crop)
+    {
+        cout << "\n--- MANDI PRICES FOR " << crop << " ---\n";
+
+        for (int i = 0; i < count; i++)
+        {
+            if (records[i].getCropName() == crop)
+                records[i].display();
+        }
+    }
+
+    double calculateAverage(string crop)
+    {
+        double total = 0;
+        int number = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (records[i].getCropName() == crop)
+            {
+                total += records[i].getPrice();
+                number++;
+            }
+        }
+
+        if (number == 0)
+            return 0;
+
+        return total / number;
+    }
+
+    double movingAverage(string crop, int period)
+    {
+        double total = 0;
+        int number = 0;
+
+        for (int i = count - 1; i >= 0 && number < period; i--)
+        {
+            if (records[i].getCropName() == crop)
+            {
+                total += records[i].getPrice();
+                number++;
+            }
+        }
+
+        if (period <= 0 || number < period)
+            return 0;
+
+        return total / period;
+    }
+
+    int bestWeekToSell(string crop, double storageCostPerWeek)
+    {
+        double highestNetPrice = -1;
+        int bestWeek = -1;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (records[i].getCropName() == crop)
+            {
+                double netPrice = records[i].getPrice()
+                                  - ((records[i].getWeek() - 1)
+                                     * storageCostPerWeek);
+
+                if (netPrice > highestNetPrice)
+                {
+                    highestNetPrice = netPrice;
+                    bestWeek = records[i].getWeek();
+                }
+            }
+        }
+
+        return bestWeek;
+    }
+};
+
+class FileManager
+{
+public:
+    void saveCrop(string name, double msp)
+    {
+        ofstream file("D:\\PROJECTS\\crops.txt", ios::app);
+
+        if (file.is_open())
+        {
+            file << "Crop: " << name << " | MSP: " << msp << endl;
+            file.close();
+        }
+    }
+
+    void savePrice(string cropName, int week, double price, string season)
+    {
+        ofstream file("D:\\PROJECTS\\prices.txt", ios::app);
+
+        if (file.is_open())
+        {
+            file << "Crop: " << cropName
+                 << " | Season: " << season
+                 << " | Week: " << week
+                 << " | Price: " << price << endl;
+            file.close();
+        }
+    }
+
+    void saveCropNames()
+    {
+        ofstream file("D:\\PROJECTS\\crop_names.txt");
+        if (file.is_open())
+        {
+            for (int i = 0; i < CROP_COUNT; i++)
+                file << cropNames[i] << endl;
+            file.close();
+        }
+    }
+
+    void loadCropNames(Crop* crops[], CropAdvisor& advisor)
+    {
+        ifstream file("D:\\PROJECTS\\crop_names.txt");
+        if (!file.is_open())
+            return;
+
+        string savedName;
+        for (int i = 0; i < CROP_COUNT && getline(file, savedName); i++)
+        {
+            if (!savedName.empty() && savedName != cropNames[i])
+            {
+                string oldName = cropNames[i];
+                cropNames[i] = savedName;
+                crops[i]->setName(savedName);
+                advisor.renameCrop(oldName, savedName);
+            }
+        }
+        file.close();
+    }
+
+    void renameCropInSavedFiles(string oldName, string newName)
+    {
+        const char* fileNames[] = {
+            "D:\\PROJECTS\\crops.txt",
+            "D:\\PROJECTS\\prices.txt",
+            "D:\\PROJECTS\\disease_advisory.txt"
+        };
+
+        for (int f = 0; f < 3; f++)
+        {
+            ifstream input(fileNames[f]);
+            if (!input.is_open())
+                continue;
+
+            string lines[1000];
+            int lineCount = 0;
+            string line;
+
+            while (getline(input, line) && lineCount < 1000)
+            {
+                string prefix = "Crop: " + oldName;
+                if (line.compare(0, prefix.length(), prefix) == 0 &&
+                    (line.length() == prefix.length() ||
+                     line[prefix.length()] == ' ' ||
+                     line[prefix.length()] == '|'))
+                {
+                    line.replace(0, prefix.length(), "Crop: " + newName);
+                }
+                lines[lineCount++] = line;
+            }
+            input.close();
+
+            ofstream output(fileNames[f]);
+            if (output.is_open())
+            {
+                for (int i = 0; i < lineCount; i++)
+                    output << lines[i] << endl;
+                output.close();
+            }
+        }
+    }
+
+    void readCrops()
+    {
+        ifstream file("D:\\PROJECTS\\crops.txt");
+        string line;
+
+        if (file.is_open())
+        {
+            while (getline(file, line))
+                cout << line << endl;
+            file.close();
+        }
+        else
+            cout << "Unable to open crops file." << endl;
+    }
+
+    void readDiseases()
+    {
+        ifstream file("D:\\PROJECTS\\disease_advisory.txt");
+        string line;
+
+        if (file.is_open())
+        {
+            while (getline(file, line))
+                cout << line << endl;
+            file.close();
+        }
+        else
+            cout << "Unable to open diseases file." << endl;
+    }
+
+    void readPrices()
+    {
+        ifstream file("D:\\PROJECTS\\prices.txt");
+        string line;
+
+        if (file.is_open())
+        {
+            while (getline(file, line))
+                cout << line << endl;
+            file.close();
+        }
+        else
+            cout << "Unable to open prices file." << endl;
+    }
+};
+
+void displaySeasonComparison(int cropIndex)
+{
+    double rabiTotal = 0;
+    double kharifTotal = 0;
+
+    for (int i = 0; i < DAYS; i++)
+    {
+        rabiTotal += seasonPrices[cropIndex][RABI][i];
+        kharifTotal += seasonPrices[cropIndex][KHARIF][i];
+    }
+
+    double rabiAverage = rabiTotal / DAYS;
+    double kharifAverage = kharifTotal / DAYS;
+
+    cout << "\n--- SEASON-WISE PRICE COMPARISON ---\n";
+    cout << "Crop: " << cropNames[cropIndex] << endl;
+    cout << "Rabi average price: Rs. " << rabiAverage << endl;
+    cout << "Kharif average price: Rs. " << kharifAverage << endl;
+
+    if (rabiAverage > kharifAverage)
+        cout << "Rabi has the higher average price." << endl;
+    else if (kharifAverage > rabiAverage)
+        cout << "Kharif has the higher average price." << endl;
+    else
+        cout << "Both seasons have equal average prices." << endl;
+}
+
+void displaySevenDayTrend(int cropIndex)
+{
+    int choice;
+
+    cout << "\nChoose Season:\n";
+    cout << "1. Rabi\n";
+    cout << "2. Kharif\n";
+    cout << "Enter choice: ";
+    cin >> choice;
+
+    if (choice < 1 || choice > 2)
+    {
+        cout << "Invalid choice!" << endl;
+        return;
+    }
+
+    int seasonIndex = choice - 1;
+
+    cout << "\n--- 7-DAY PRICE TREND ---\n";
+    cout << "Crop: " << cropNames[cropIndex] << endl;
+    cout << "Season: " << (seasonIndex == RABI ? "Rabi" : "Kharif")
+         << endl;
+
+    for (int i = 0; i < DAYS; i++)
+    {
+        cout << "Day " << i + 1 << ": Rs. "
+             << seasonPrices[cropIndex][seasonIndex][i] << endl;
+    }
+
+    if (seasonPrices[cropIndex][seasonIndex][6]
+        > seasonPrices[cropIndex][seasonIndex][0])
+        cout << "Price is increasing overall." << endl;
+    else if (seasonPrices[cropIndex][seasonIndex][6]
+             < seasonPrices[cropIndex][seasonIndex][0])
+        cout << "Price is decreasing overall." << endl;
+    else
+        cout << "Price remains the same overall." << endl;
+}
+
+void displayAllSeasonPrices(int cropIndex)
+{
+    cout << "\n--- ALL SEASON PRICES ---\n";
+    cout << "Crop: " << cropNames[cropIndex] << endl;
+
+    cout << "\nRABI PRICES:\n";
+    for (int i = 0; i < DAYS; i++)
+        cout << "Day " << i + 1 << ": Rs. "
+             << seasonPrices[cropIndex][RABI][i] << endl;
+
+    cout << "\nKHARIF PRICES:\n";
+    for (int i = 0; i < DAYS; i++)
+        cout << "Day " << i + 1 << ": Rs. "
+             << seasonPrices[cropIndex][KHARIF][i] << endl;
+}
+
+void modifyCropName(Crop* crops[], PriceTracker& tracker,
+                    CropAdvisor& advisor, FileManager& fm)
+{
+    string oldName;
+    string newName;
+
+    cout << "\nAvailable crops: ";
+    for (int i = 0; i < CROP_COUNT; i++)
+        cout << cropNames[i] << (i == CROP_COUNT - 1 ? "\n" : ", ");
+
+    cout << "Enter existing crop name: ";
+    cin.ignore(1000, '\n');
+    getline(cin, oldName);
+
+    int index = findCropIndex(oldName);
+    if (index == -1)
+    {
+        cout << "Crop not found. No changes were made." << endl;
+        return;
+    }
+
+    cout << "Enter new crop name: ";
+    getline(cin, newName);
+
+    if (newName.empty())
+    {
+        cout << "New crop name cannot be empty." << endl;
+        return;
+    }
+
+    if (findCropIndex(newName) != -1)
+    {
+        cout << "A crop with this name already exists. No changes were made." << endl;
+        return;
+    }
+
+    // Update the main crop list and corresponding crop object.
+    cropNames[index] = newName;
+    crops[index]->setName(newName);
+
+    // Update disease matching and already loaded mandi price records.
+    advisor.renameCrop(oldName, newName);
+    tracker.renameCrop(oldName, newName);
+
+    // Update previously saved text records as well.
+    fm.renameCropInSavedFiles(oldName, newName);
+    fm.saveCropNames();
+
+    // Demonstrate string modifiers using the new crop name.
+    string modifiedName = newName;
+    modifiedName.append(" - Agricultural Crop");
+    modifiedName.erase(modifiedName.length() - 20);
+    modifiedName.insert(0, "Crop: ");
+    modifiedName.replace(0, 6, "Updated name: ");
+
+    cout << "\nCrop name changed successfully from " << oldName
+         << " to " << newName << "." << endl;
+    cout << modifiedName << endl;
+    cout << "The updated name will be used in crop information, disease advice, "
+         << "mandi price features and saved records." << endl;
+}
+
+void displayMenu()
+{
+    cout << "\n===== CROP DISEASE ADVISORY AND MANDI PRICE TRACKER =====\n";
+    cout << "1. View Crop Information\n";
+    cout << "2. Check Crop Health & Get Advice\n";
+    cout << "3. Mandi Price Tracking\n";
+    cout << "4. View Saved Records\n";
+    cout << "5. Compare Season Prices\n";
+    cout << "6. View 7-Day Price Trend\n";
+    cout << "7. View All Season Prices\n";
+    cout << "8. Modify Crop Name\n";
+    cout << "9. Exit\n";
+    cout << "Enter your choice: ";
+}
+
+int main()
+{
+    int choice = 0;
+    FileManager fm;
+
+    FoodCrop wheat("Wheat", RABI, 2400, 5.0);
+    FoodCrop rice("Rice", KHARIF, 2300, 4.5);
+    FoodCrop maize("Maize", KHARIF, 2200, 4.0);
+    CashCrop cotton("Cotton", KHARIF, 7000, 8.0);
+    CashCrop sugarcane("Sugarcane", RABI, 340, 12.0);
+
+    Crop* cropList[CROP_COUNT] = { &wheat, &rice, &maize, &cotton, &sugarcane };
+
+    // Each disease has its own illustrative treatment information.
+    Treatment t1("Wheat rust: example fungicide - propiconazole-based product", 500);
+    FungalDisease wheatDisease("Wheat Rust", "Wheat", 3, t1);
+    wheatDisease.setSymptom(0, Symptom("Yellow spots", 3));
+    wheatDisease.setSymptom(1, Symptom("Brown patches", 2));
+    wheatDisease.setSymptom(2, Symptom("Orange powder", 3));
+
+    Treatment t2("Cotton aphids: example neem-based pest-control product", 250);
+    PestDisease cottonPest("Aphid Attack", "Cotton", 2, t2);
+    cottonPest.setSymptom(0, Symptom("Curling leaves", 3));
+    cottonPest.setSymptom(1, Symptom("Sticky leaves", 2));
+
+    Treatment t3("Rice blast: example tricyclazole-based fungicide", 400);
+    FungalDisease riceDisease("Rice Blast", "Rice", 3, t3);
+    riceDisease.setSymptom(0, Symptom("Diamond shaped leaf spots", 3));
+    riceDisease.setSymptom(1, Symptom("Grey centre lesions", 2));
+    riceDisease.setSymptom(2, Symptom("Neck rot", 3));
+
+    Treatment t4("Maize leaf blight: example mancozeb-based fungicide", 350);
+    FungalDisease maizeDisease("Maize Leaf Blight", "Maize", 3, t4);
+    maizeDisease.setSymptom(0, Symptom("Long grey leaf lesions", 3));
+    maizeDisease.setSymptom(1, Symptom("Brown leaf patches", 2));
+    maizeDisease.setSymptom(2, Symptom("Drying leaves", 2));
+
+    Treatment t5("Sugarcane red rot: consult local agricultural plant clinic", 450);
+    FungalDisease sugarcaneDisease("Sugarcane Red Rot", "Sugarcane", 3, t5);
+    sugarcaneDisease.setSymptom(0, Symptom("Reddening inside the stem", 3));
+    sugarcaneDisease.setSymptom(1, Symptom("White patches inside the stem", 2));
+    sugarcaneDisease.setSymptom(2, Symptom("Drying top leaves", 2));
+
+    CropAdvisor advisor;
+    advisor.addDisease(&wheatDisease);
+    advisor.addDisease(&cottonPest);
+    advisor.addDisease(&riceDisease);
+    advisor.addDisease(&maizeDisease);
+    advisor.addDisease(&sugarcaneDisease);
+
+    // Restore any crop names changed during an earlier run.
+    fm.loadCropNames(cropList, advisor);
+
+    PriceTracker tracker;
+
+    bool pricesAdded = false;
+    bool cropSaved = false;
+
+    // Add all crop price records only once during this program session.
+    // The same records are also saved to the prices file.
+    void* unusedPointer = 0;
+    (void)unusedPointer;
+
+    while (choice != 9)
+    {
+        displayMenu();
+        cin >> choice;
+
+        if (choice == 1)
+        {
+            cout << "\n--- CROP INFORMATION ---\n";
+            wheat.show();
+            rice.show();
+            maize.show();
+            cotton.show();
+            sugarcane.show();
+
+            if (cropSaved == false)
+            {
+                fm.saveCrop("Wheat", 2400);
+                fm.saveCrop("Rice", 2300);
+                fm.saveCrop("Maize", 2200);
+                fm.saveCrop("Cotton", 7000);
+                fm.saveCrop("Sugarcane", 340);
+
+                cropSaved = true;
+                cout << "\nAll crop details saved successfully!" << endl;
+            }
+            else
+            {
+                cout << "\nCrop details are already saved during this session."
+                     << endl;
+            }
+        }
+        else if (choice == 2)
+        {
+            cout << "\n--- CROP HEALTH CHECK ---\n";
+            advisor.advise();
+        }
+        else if (choice == 3)
+        {
+            string selectedCrop;
+
+            cout << "\nAvailable crops: Wheat, Rice, Maize, Cotton, Sugarcane";
+            cout << "\nEnter crop name to view mandi prices: ";
+            cin.ignore(1000, '\n');
+            getline(cin, selectedCrop);
+
+            int cropIndex = findCropIndex(selectedCrop);
+
+            if (cropIndex == -1)
+            {
+                cout << "Invalid crop name!" << endl;
+            }
+            else
+            {
+                if (pricesAdded == false)
+                {
+                    for (int c = 0; c < CROP_COUNT; c++)
+                    {
+                        for (int week = 0; week < 4; week++)
+                        {
+                            double price = seasonPrices[c][RABI][week];
+
+                            tracker.addPrice(
+                                PriceRecord(cropNames[c], week + 1, price, RABI)
+                            );
+
+                            fm.savePrice(
+                                cropNames[c], week + 1, price, "Rabi"
+                            );
+                        }
+                    }
+
+                    pricesAdded = true;
+                    cout << "\nPrice records for all five crops saved successfully!"
+                         << endl;
+                }
+
+                tracker.displayCropPrices(selectedCrop);
+
+                cout << "\nAverage Price: Rs. "
+                     << tracker.calculateAverage(selectedCrop) << endl;
+
+                cout << "Moving Average (last 2 weeks): Rs. "
+                     << tracker.movingAverage(selectedCrop, 2) << endl;
+
+                cout << "Best Week to Sell: Week "
+                     << tracker.bestWeekToSell(selectedCrop, 50) << endl;
+
+                // Demonstrate overloaded + operator without displaying week 0.
+                PriceRecord first(selectedCrop, 1,
+                    seasonPrices[cropIndex][RABI][0], RABI);
+
+                PriceRecord second(selectedCrop, 2,
+                    seasonPrices[cropIndex][RABI][1], RABI);
+
+                cout << "\n--- COMBINED PRICE RECORD ---\n";
+                PriceRecord combined = first + second;
+                combined.display();
+
+                // Demonstrate pointer to data member
+                double PriceRecord::*pricePointer =
+                    PriceRecord::getPricePointer();
+
+                cout << "\nPrice accessed using pointer to data member: Rs. "
+                     << first.accessPrice(pricePointer) << endl;
+            }
+        }
+        else if (choice == 4)
+        {
+            // Ensure every crop's price records exist even if option 3 has not been selected yet.
+            if (pricesAdded == false)
+            {
+                for (int c = 0; c < CROP_COUNT; c++)
+                {
+                    for (int week = 0; week < 4; week++)
+                    {
+                        double price = seasonPrices[c][RABI][week];
+
+                        tracker.addPrice(
+                            PriceRecord(cropNames[c], week + 1, price, RABI)
+                        );
+
+                        fm.savePrice(
+                            cropNames[c], week + 1, price, "Rabi"
+                        );
+                    }
+                }
+
+                pricesAdded = true;
+                cout << "\nPrice records for all five crops saved successfully!"
+                     << endl;
+            }
+
+            cout << "\n--- CROP RECORDS ---\n";
+            fm.readCrops();
+
+            cout << "\n--- DISEASE ADVISORY RECORDS ---\n";
+            fm.readDiseases();
+
+            cout << "\n--- PRICE RECORDS FOR ALL CROPS ---\n";
+            fm.readPrices();
+        }
+        else if (choice == 5)
+        {
+            string selectedCrop;
+
+            cout << "\nAvailable crops: Wheat, Rice, Maize, Cotton, Sugarcane";
+            cout << "\nEnter crop name for season-wise comparison: ";
+            cin.ignore(1000, '\n');
+            getline(cin, selectedCrop);
+
+            int cropIndex = findCropIndex(selectedCrop);
+
+            if (cropIndex == -1)
+                cout << "Invalid crop name!" << endl;
+            else
+                displaySeasonComparison(cropIndex);
+        }
+        else if (choice == 6)
+        {
+            string selectedCrop;
+
+            cout << "\nAvailable crops: Wheat, Rice, Maize, Cotton, Sugarcane";
+            cout << "\nEnter crop name for 7-day price trend: ";
+            cin.ignore(1000, '\n');
+            getline(cin, selectedCrop);
+
+            int cropIndex = findCropIndex(selectedCrop);
+
+            if (cropIndex == -1)
+                cout << "Invalid crop name!" << endl;
+            else
+                displaySevenDayTrend(cropIndex);
+        }
+        else if (choice == 7)
+        {
+            string selectedCrop;
+
+            cout << "\nAvailable crops: Wheat, Rice, Maize, Cotton, Sugarcane";
+            cout << "\nEnter crop name to view season prices: ";
+            cin.ignore(1000, '\n');
+            getline(cin, selectedCrop);
+
+            int cropIndex = findCropIndex(selectedCrop);
+
+            if (cropIndex == -1)
+                cout << "Invalid crop name!" << endl;
+            else
+                displayAllSeasonPrices(cropIndex);
+        }
+        else if (choice == 8)
+        {
+            modifyCropName(cropList, tracker, advisor, fm);
+        }
+        else if (choice == 9)
+        {
+            cout << "\nThank you for using the system!\n";
+        }
+        else
+        {
+            cout << "\nInvalid choice! Please try again.\n";
+        }
+    }
+
+    return 0;
+}
